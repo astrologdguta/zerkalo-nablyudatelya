@@ -351,9 +351,18 @@ let W, H;
 function resize() {
   W = canvas.width = canvas.offsetWidth;
   H = canvas.height = canvas.offsetHeight;
+  // Мобильная адаптация: если экран узкий — масштабируем
+   if (W < 600) {
+     canvas.width = 1200; // виртуальная ширина для отрисовки
+     W = 1200;
+   }
 }
 window.addEventListener('resize', resize);
 resize();
+
+window.addEventListener('orientationchange', () => {
+     setTimeout(resize, 200);
+   });  
 
 let currentState = { mind: 0, emotion: 0, body: 0 };
 let targetState = { mind: 0, emotion: 0, body: 0 };
