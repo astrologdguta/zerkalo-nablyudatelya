@@ -354,14 +354,15 @@ function resize() {
   const screenH = canvas.offsetHeight;
 
   if (screenW < 600) {
-    // Мобильная версия: рисуем в виртуальном пространстве 900x1600 и сжимаем
+    // Мобильная версия: виртуальное пространство 900x900, сжимаем в 1.4
     canvas.width = 900;
-    canvas.height = 1600;
+    canvas.height = 900;
     W = 900;
-    H = 1600;
-    ctx.setTransform(0.5, 0, 0, 0.5, 0, 0); // сжимаем в 2 раза
+    H = 900;
+    // Сжимаем и центрируем по вертикали/горизонтали
+    const scale = Math.min(screenW / W, screenH / H);
+    ctx.setTransform(scale, 0, 0, scale, (screenW - W*scale)/2, (screenH - H*scale)/2);
   } else {
-    // Компьютерная версия: как было
     canvas.width = screenW;
     canvas.height = screenH;
     W = screenW;
