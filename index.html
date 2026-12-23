@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Карта Состояний</title>
+<style>
+  :root {
+    --bg: #05070d;
+    --gold: #D4B483;
+    --white: #F8F5E9;
+    --accent: #7ab8ff;
+	--text-dim: #8a95a8;
+    --border: rgba(122, 184, 255, 0.2);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background-color: var(--bg);
+    color: var(--white);
+    font-family: 'Inter', -apple-system, sans-serif;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    overflow-y: auto;
+	padding-top: 56px;
+  }
+
+  /* Верхняя панель */
+  .status {
+    position: absolute;
+    top: 65px;
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+    font-size: 18px;
+    pointer-events: none;
+    z-index: 10;
+    width: 100%;
+    text-transform: none;
+    letter-spacing: 2px;
+	color: #7ab8ff;
+  }
+  .status span {
+    display: block;
+    font-size: 16px;
+    font-weight: bold;
+    margin-top: 5px;
+    text-shadow: 0 0 10px currentColor;
+  }
+
+  /* Холст */
+  .scene {
+    height: 122vh;
+    position: relative;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* --- НОВЫЕ КНОПКИ (АККУРАТНЫЕ, В СТОЛБИК) --- */
+  .controls {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    align-items: center;
+    padding: 20px 0 50px;
+  }
+
+  .btn-wrapper {
+    width: 55%;           /* Ширина кнопки 55% экрана */
+    max-width: 600px;
+    display: flex;
+    justify-content: center;
+  }
+
+  .control-btn {
+    background: rgba(10, 14, 24, 0.8);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    padding: 14px 20px;
+    border-radius: 20px;
+    font-size: 16px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.3s;
+    box-shadow: 0 0 10px rgba(122, 184, 255, 0.2);
+    width: 100%;
+    text-align: center;
+    font-weight: 500;
+  }
+
+  .control-btn:hover {
+    background: var(--accent);
+    color: #000;
+  }
+
+  /* Выпадающее окно */
+  .dropdown {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 90%;
+    max-width: 450px;
+    max-height: 70vh;
+    background: rgba(10, 14, 24, 0.98);
+    border: 1px solid var(--accent);
+    border-radius: 12px;
+    box-shadow: 0 0 30px rgba(122, 184, 255, 0.3);
+    z-index: 1000;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .dropdown.open { display: flex; }
+
+  .dropdown-header {
+    padding: 15px;
+    text-align: center;
+    font-size: 18px;
+    font-weight: bold;
+    color: var(--accent);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .dropdown-list {
+    overflow-y: auto;
+    padding: 10px;
+  }
+
+  .dropdown-item {
+    padding: 12px 15px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.2s;
+    display: flex;
+    gap: 10px;
+    color: var(--text-dim, #8a95a8);
+    font-size: 14px;
+  }
+  .dropdown-item:hover {
+    background: rgba(122, 184, 255, 0.1);
+    color: #fff;
+  }
+  .dropdown-item .num {
+    color: var(--accent);
+    font-weight: bold;
+    min-width: 30px;
+  }
+
+  .dropdown-close {
+    padding: 12px;
+    text-align: center;
+    border-top: 1px solid var(--border);
+    cursor: pointer;
+    color: #8a95a8;
+    font-size: 14px;
+  }
+  .dropdown-close:hover { color: #fff; }
+
+  .overlay {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(0,0,0,0.7);
+    z-index: 999;
+    display: none;
+  }
+  .overlay.open { display: block; }
+  
+  .text-modal {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 90%; max-width: 550px; max-height: 80vh;
+    background: rgba(10, 14, 24, 0.98); border: 1px solid var(--accent);
+    border-radius: 12px; box-shadow: 0 0 30px rgba(122, 184, 255, 0.3);
+    z-index: 1001; display: none; flex-direction: column; overflow: hidden;
+  }
+  .text-modal.open { display: flex; }
+  .text-modal-header {
+    padding: 15px; text-align: center; font-size: 20px; font-weight: bold;
+    color: var(--accent); border-bottom: 1px solid var(--border);
+  }
+  .text-modal-body {
+    padding: 20px; overflow-y: auto; color: #8a95a8;
+    font-size: 15px; line-height: 1.6;
+  }
+  .text-modal-body p { margin-bottom: 15px; }
+  .text-modal-body strong { color: #fff; }
+  .text-modal-close {
+    padding: 12px; text-align: center; border-top: 1px solid var(--border);
+    cursor: pointer; color: #8a95a8; font-size: 14px;
+  }
+  .text-modal-close:hover { color: #fff; }
+  
+   /* --- ВЕРХНЕЕ МЕНЮ --- */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    background: rgba(5, 7, 13, 0.85); backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border); padding: 0 20px;
+  }
+  .nav-inner {
+    max-width: 1100px; margin: 0 auto; display: flex;
+    align-items: center; justify-content: space-between; height: 56px;
+  }
+  .nav-logo { font-weight: 900; font-size: 28px; color: #7ab8ff; }
+  .nav-links { display: flex; gap: 22px; list-style: none; }
+  .nav-links a { color: var(--text-dim, #8a95a8); font-size: 13.5px; text-decoration: none; transition: color 0.2s; }
+  .nav-links a:hover { color: var(--accent); }
+  
+</style>
+</head>
+<body>
+
+          <!-- ===== ЗАЩИТА САЙТА ===== -->
+<div id="lockOverlay" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #120b24; z-index: 9999; display: flex; flex-direction: column; justify-content: center; align-items: center;">
+  <h2 style="color: #b4e6ff; margin-bottom: 20px;">Введите пароль для доступа</h2>
+  <input type="password" id="lockInput" placeholder="Пароль" style="padding: 10px; border-radius: 6px; border: 1px solid #b4e6ff; background: rgba(0,0,0,0.5); color: white; margin-bottom: 10px; text-align: center;">
+  <button id="lockBtn" style="padding: 10px 20px; background: rgba(120,180,255,0.2); color: #b4e6ff; border: 1px solid #b4e6ff; border-radius: 6px; cursor: pointer;">Войти</button>
+  <p id="lockError" style="color: #ff3333; margin-top: 10px;"></p>
+</div>
+
+<script>
+  (function() {
+    const PASSWORD = 's2046';
+    const overlay = document.getElementById('lockOverlay');
+    const input = document.getElementById('lockInput');
+    const btn = document.getElementById('lockBtn');
+    const err = document.getElementById('lockError');
+
+    if (localStorage.getItem('unlocked') === '1') {
+      overlay.style.display = 'none';
+    }
+
+    function tryUnlock() {
+      if (input.value.trim() === PASSWORD) {
+        localStorage.setItem('unlocked', '1');
+        overlay.style.display = 'none';
+      } else {
+        err.textContent = 'Неверный пароль';
+        input.value = '';
+        input.focus();
+      }
+    }
+
+    btn.addEventListener('click', tryUnlock);
+    input.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') tryUnlock();
+    });
+    input.focus();
+
+    // Защита от копирования
+    document.addEventListener('contextmenu', e => e.preventDefault());
+    document.addEventListener('copy', e => e.preventDefault());
+  })();
+  
+  // Защита от F12 и Ctrl+Shift+I/J/C
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'F12' ||
+          (e.ctrlKey && e.shiftKey && ['I', 'J', 'C'].includes(e.key.toUpperCase()))) {
+        e.preventDefault();
+        return false;
+      }
+    });
+	
+	    // Защита от выделения и перетаскивания
+    document.addEventListener('selectstart', e => e.preventDefault());
+    document.addEventListener('dragstart', e => e.preventDefault());
+
+    // Защита от Ctrl+U (просмотр кода) и Ctrl+S (сохранение)
+    document.addEventListener('keydown', function(e) {
+      if (e.ctrlKey && ['U', 'S'].includes(e.key.toUpperCase())) {
+        e.preventDefault();
+        return false;
+      }
+    });
+  
+</script>
+
+     <!-- БЛОК: ШАПКА -->
+<nav>
+  <div class="nav-inner">
+    <div class="nav-logo">Зеркало Наблюдателя</div>
+    <ul class="nav-links">
+      <li><a href="#sceneContainer">График</a></li>
+      <li><a href="javascript:void(0);" id="navHelp">Как пользоваться</a></li>
+	  <li><a href="#contacts">Контакты</a></li>
+      <li><a href="https://astrologdguta.github.io/vzglyad-iz-tochki-nol/" target="_blank">Взгляд из Точки Ноль</a></li>
+    </ul>
+  </div>
+</nav>
+
+<div class="status" id="statusText">
+  Состояние
+  <span id="stateLabel">Единство</span>
+</div>
+
+<div class="scene" id="sceneContainer">
+  <canvas id="mainCanvas"></canvas>
+</div>
+
+<!-- НОВЫЕ КНОПКИ -->
+<div class="controls">
+
+   <div class="btn-wrapper">
+    <button class="control-btn" id="btn-help">Как пользоваться графиком</button>
+  </div>
+
+  <div class="btn-wrapper">  
+    <button class="control-btn" data-target="mind">Ум</button>
+  </div>
+  <div class="btn-wrapper">
+    <button class="control-btn" data-target="emotion">Эмоции</button>
+  </div>
+  <div class="btn-wrapper">
+    <button class="control-btn" data-target="body">Тело</button>
+  </div>
+  <div class="btn-wrapper">
+    <button class="control-btn" data-target="vector">Вектор</button>
+  </div>
+</div>
+
+<div class="overlay" id="overlay"></div>
+
+<div class="dropdown" id="dropdown">
+  <div class="dropdown-header" id="dropdownTitle">Ум</div>
+  <div class="dropdown-list" id="dropdownList"></div>
+  <div class="dropdown-close" id="dropdownClose">Закрыть</div>
+</div>
+
+     <div class="text-modal" id="textModal">
+  <div class="text-modal-header" id="textModalTitle">Подробнее</div>
+  <div class="text-modal-body" id="textModalBody"></div>
+  <div class="text-modal-close" id="textModalClose">Закрыть</div>
+</div>
+
+<script>
+const canvas = document.getElementById('mainCanvas');
+const ctx = canvas.getContext('2d');
+const statusLabel = document.getElementById('stateLabel');
+
+let W, H;
+function resize() {
+  W = canvas.width = canvas.offsetWidth;
+  H = canvas.height = canvas.offsetHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+let currentState = { mind: 0, emotion: 0, body: 0 };
+let targetState = { mind: 0, emotion: 0, body: 0 };
+
+function updateState() {
+  const isTrinity = (targetState.mind === targetState.emotion && targetState.emotion === targetState.body);
+  if (isTrinity) {
+    statusLabel.textContent = "Единство (" + targetState.mind + ")";
+    statusLabel.style.color = "#FFD98A";
+  } else {
+    statusLabel.textContent = "Раздрай";
+    statusLabel.style.color = "#ff8a8a";
+  }
+}
+
+let time = 0;
+
+function animate() {
+  currentState.mind += (targetState.mind - currentState.mind) * 0.1;
+  currentState.emotion += (targetState.emotion - currentState.emotion) * 0.1;
+  currentState.body += (targetState.body - currentState.body) * 0.1;
+
+  ctx.fillStyle = 'rgba(5, 7, 13, 0.3)';
+  ctx.fillRect(0, 0, W, H);
+
+  drawPyramid();
+  drawFigures();
+  drawRealityProjector();
+
+  time++;
+  requestAnimationFrame(animate);
+}
+
+function drawPyramid() {
+  const cx = W * 0.25;
+  const cy = H / 2;
+ 
+  // Рамка
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, 320, 340, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(35, 40, 130, 1.5)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(122, 184, 255, 0.6)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.shadowColor = '#7ab8ff';
+  ctx.shadowBlur = 15;
+  ctx.stroke();
+  ctx.restore();
+
+  const rings = [
+    { y: 200, r: 200, color: "#1a1a1a" }, { y: 180, r: 180, color: "#5c1a1a" },
+    { y: 160, r: 160, color: "#8b2a2a" }, { y: 140, r: 140, color: "#5c1a1a" },
+    { y: 120, r: 120, color: "#8b2a2a" }, { y: 100, r: 100, color: "#8a2be2" },
+    { y: 80, r: 80, color: "#6a0dad" }, { y: 60, r: 60, color: "#00008b" },
+    { y: 40, r: 40, color: "#2e5d9e" }, { y: 0, r: 20, color: "#2e8b57" },
+    { y: -40, r: 40, color: "#7cfc00" }, { y: -60, r: 60, color: "#adff2f" },
+    { y: -80, r: 80, color: "#ffd700" }, { y: -100, r: 100, color: "#ffc125" },
+    { y: -120, r: 120, color: "#ff8c00" }, { y: -140, r: 140, color: "#ffa500" },
+    { y: -160, r: 160, color: "#ff69b4" }, { y: -180, r: 180, color: "#87ceeb" },
+    { y: -200, r: 200, color: "#ffffff" }
+  ];
+
+  ctx.lineWidth = 4;
+  ctx.globalAlpha = 1.0;
+  rings.forEach(ring => {
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + ring.y, ring.r, ring.r * 0.3, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = ring.color;
+    ctx.shadowColor = ring.color;
+    ctx.shadowBlur = 30;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+  });
+  ctx.shadowBlur = 0;
+
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - 220);
+  ctx.lineTo(cx, cy + 220);
+  ctx.strokeStyle = 'rgba(255, 217, 138, 0.2)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+  ctx.fillStyle = '#fff';
+  ctx.shadowColor = '#fff';
+  ctx.shadowBlur = 20;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.font = '11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Точка 0 (Покой)', cx, cy + 25);
+}
+
+function drawFigures() {
+  const cx = W * 0.25;
+  const cy = H / 2;
+
+  const vals = [
+    { val: currentState.mind, type: 'triangle', color: '#7ab8ff' },
+    { val: currentState.emotion, type: 'circle', color: '#ff8a8a' },
+    { val: currentState.body, type: 'square', color: '#ffd88a' }   
+  ];
+
+  const disparity = Math.abs(currentState.mind - currentState.emotion) +
+                    Math.abs(currentState.emotion - currentState.body) +
+                    Math.abs(currentState.mind - currentState.body);
+  const isTrinity = disparity < 0.5;
+
+  if (isTrinity) {
+    const yOffset = -(currentState.mind / 9) * 200;
+    const r = (Math.abs(yOffset) / 200) * 200;
+   
+    let ringColor = '#ffffff';
+    if (currentState.mind === -9) ringColor = '#1a1a1a';
+    if (currentState.mind === -8) ringColor = '#333333';
+    if (currentState.mind === -7) ringColor = '#4a3b3b';
+    if (currentState.mind === -6) ringColor = '#5c1a1a';
+    if (currentState.mind === -5) ringColor = '#8b2a2a';
+    if (currentState.mind === -4) ringColor = '#8a2be2';
+    if (currentState.mind === -3) ringColor = '#6a0dad';
+    if (currentState.mind === -2) ringColor = '#00008b';
+    if (currentState.mind === -1) ringColor = '#2e5d9e';
+    if (currentState.mind === 0)  ringColor = '#2e8b57';
+    if (currentState.mind === 1)  ringColor = '#7cfc00';
+    if (currentState.mind === 2)  ringColor = '#adff2f';
+    if (currentState.mind === 3)  ringColor = '#ffd700';
+    if (currentState.mind === 4)  ringColor = '#ffc125';
+    if (currentState.mind === 5)  ringColor = '#ff8c00';
+    if (currentState.mind === 6)  ringColor = '#ffa500';
+    if (currentState.mind === 7)  ringColor = '#ff69b4';
+    if (currentState.mind === 8)  ringColor = '#87ceeb';
+    if (currentState.mind === 9)  ringColor = '#ffffff';
+  
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + yOffset, r, r * 0.3, 0, 0, Math.PI * 2);
+    ctx.fillStyle = ringColor + '33';
+    ctx.fill();
+    ctx.strokeStyle = ringColor;
+    ctx.lineWidth = 4;
+    ctx.shadowColor = ringColor;
+    ctx.shadowBlur = 15;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
+  vals.forEach((item, index) => {
+    const yOffset = -(item.val / 9) * 200;
+    const r = (Math.abs(yOffset) / 200) * 200;
+    const speed = 0.02 + index * 0.005;
+    const angle = time * speed + index * 2;
+  
+    const x = cx + Math.cos(angle) * r;
+    const y = cy + yOffset + Math.sin(angle) * r * 0.3;
+
+    ctx.fillStyle = item.color;
+    ctx.shadowColor = item.color;
+    ctx.shadowBlur = 15;
+    ctx.beginPath();
+
+    if (item.type === 'triangle') {
+      ctx.moveTo(x, y - 6);
+      ctx.lineTo(x + 6, y + 6);
+      ctx.lineTo(x - 6, y + 6);
+    } else if (item.type === 'circle') {
+      ctx.arc(x, y, 5, 0, Math.PI * 2);
+    } else if (item.type === 'square') {
+      ctx.rect(x - 4.5, y - 4.5, 9, 9);
+    }
+  
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  });
+}
+
+function drawRealityProjector() {
+  const startX = W * 0.45;
+  const cy = H / 2;
+  const slit1X = W * 0.58;
+  const slit2X = W * 0.62;
+  const mirrorXPos = W * 0.95;
+  const vx = W * 0.8;
+ 
+  const cx = W * 0.25;
+  const figYOffsetMind = -(currentState.mind / 9) * 200;
+  const figYOffsetEmotion = -(currentState.emotion / 9) * 200;
+  const figYOffsetBody = -(currentState.body / 9) * 200;
+
+  const disparity = Math.abs(currentState.mind - currentState.emotion) +
+                    Math.abs(currentState.emotion - currentState.body) +
+                    Math.abs(currentState.mind - currentState.body);
+  const isTrinity = disparity < 0.5;
+
+  // 1. Паутина
+  if (!isTrinity) {
+    const points = [
+      { y: -(currentState.mind / 9) * 200, r: (Math.abs(currentState.mind) / 9) * 200, angle: time * 0.02 },
+      { y: -(currentState.emotion / 9) * 200, r: (Math.abs(currentState.emotion) / 9) * 200, angle: time * 0.025 + 2 },
+      { y: -(currentState.body / 9) * 200, r: (Math.abs(currentState.body) / 9) * 200, angle: time * 0.03 + 4 }
+    ];
+    const coords = points.map(p => ({
+      x: cx + Math.cos(p.angle) * p.r,
+      y: cy + p.y + Math.sin(p.angle) * p.r * 0.3
+    }));
+
+    ctx.beginPath();
+    ctx.moveTo(coords[0].x, coords[0].y);
+    ctx.lineTo(coords[1].x, coords[1].y);
+    ctx.lineTo(coords[2].x, coords[2].y);
+    ctx.closePath();
+    ctx.strokeStyle = 'rgba(200, 100, 255, 0.6)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 5]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // 2. Наблюдатель
+  const avg = Math.round((currentState.mind + currentState.emotion + currentState.body) / 3);
+  const obsIdx = Math.max(-9, Math.min(9, avg)) + 9;
+  const obsColors = [
+    "#1a1a1a", "#333333", "#4a3b3b", "#5c1a1a", "#8b2a2a",
+    "#8a2be2", "#6a0dad", "#00008b", "#2e5d9e", "#2e8b57",
+    "#7cfc00", "#adff2f", "#ffd700", "#ffc125", "#ff8c00",
+    "#ffa500", "#ff69b4", "#87ceeb", "#ffffff"
+  ];
+  const observerColor = obsColors[obsIdx];
+
+  // Внешняя золотистая окантовка (чуть больше основного круга)
+  ctx.beginPath();
+  ctx.arc(startX, cy, 20, 0, Math.PI * 2);
+  ctx.strokeStyle = '#FFD700';
+  ctx.lineWidth = 2;
+  ctx.shadowColor = '#FFD700';
+  ctx.shadowBlur = 10;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Основной круг Наблюдателя
+  ctx.beginPath();
+  ctx.arc(startX, cy, 18, 0, Math.PI * 2);
+  ctx.fillStyle = observerColor;
+  ctx.fill();
+
+  // Цифра Вектора внутри Наблюдателя
+  ctx.fillStyle = '#000'; // чёрная цифра (будет видна на любом цвете)
+  ctx.font = 'bold 14px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(avg, startX, cy);
+
+  // Подпись под Наблюдателем
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.font = '10px sans-serif';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText('Наблюдатель', startX, cy + 30);
+
+  // 3. Щели
+  ctx.fillStyle = 'rgba(122, 184, 255, 0.2)';
+  const slitGap = 30;
+  ctx.fillRect(slit1X, 0, 3, cy - slitGap);
+  ctx.fillRect(slit1X, cy + slitGap, 3, H);
+  ctx.fillRect(slit2X, 0, 3, cy - slitGap);
+  ctx.fillRect(slit2X, cy + slitGap, 3, H);
+
+  // 4. Зеркало
+  const mirrorX = mirrorXPos;
+  const mirrorH = 800;
+  const isNegative = currentState.mind < 0;
+  const distortion = isNegative ? Math.abs(currentState.mind) * 2 : 0;
+
+  const mirrorColor = observerColor;
+
+  ctx.shadowColor = mirrorColor;
+  ctx.shadowBlur = 25;
+
+  ctx.beginPath();
+  ctx.moveTo(mirrorX, cy - mirrorH/2);
+  ctx.quadraticCurveTo(mirrorX - distortion * 2, cy, mirrorX, cy + mirrorH/2);
+  ctx.strokeStyle = mirrorColor;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(mirrorX, cy - mirrorH/2);
+  ctx.quadraticCurveTo(mirrorX + distortion * 2, cy, mirrorX, cy + mirrorH/2);
+  ctx.stroke();
+
+  if (isNegative) {
+    ctx.beginPath();
+    for (let y = -mirrorH/2; y <= mirrorH/2; y += 8) {
+      const waveX = mirrorX - mirrorH/10 + Math.sin(y * 0.15 + time * 0.1) * distortion;
+      if (y === -mirrorH/2) ctx.moveTo(waveX, cy + y);
+      else ctx.lineTo(waveX, cy + y);
+    }
+    ctx.strokeStyle = mirrorColor;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  ctx.shadowBlur = 0;
+  const grad = ctx.createLinearGradient(mirrorX - 40, 0, mirrorX + 40, 0);
+  grad.addColorStop(0, mirrorColor + '00');
+  grad.addColorStop(0.5, mirrorColor + '33');
+  grad.addColorStop(1, mirrorColor + '00');
+  ctx.fillStyle = grad;
+  ctx.fillRect(mirrorX - 40, cy - mirrorH/2, 80, mirrorH);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.4)';
+  ctx.font = '12px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Зеркало', mirrorX, cy + mirrorH/2 + 30);
+
+  // 5. Прямой луч
+  ctx.beginPath();
+  ctx.moveTo(startX, cy);
+  ctx.lineTo(vx, cy);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+  ctx.lineWidth = isTrinity ? 4 : 2;
+  if (!isTrinity) ctx.setLineDash([4, 4]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  const numParticles = isTrinity ? 6 : 4;
+  const speed1 = 0.02;
+
+  for (let i = 0; i < numParticles; i++) {
+    let progress = ((time * speed1) + (i * (1 / numParticles))) % 1;
+    let yOffset = isTrinity ? 0 : Math.sin(time * 0.1 + i) * 5;
+  
+    const px = startX + (vx - startX) * progress;
+    const py = cy + yOffset;
+  
+    ctx.beginPath();
+    ctx.arc(px, py, isTrinity ? 3 : 2, 0, Math.PI * 2);
+    ctx.fillStyle = isTrinity ? '#fff' : 'rgba(255, 100, 100, 0.8)';
+    ctx.shadowColor = ctx.fillStyle;
+    ctx.shadowBlur = 10;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  // 6. Обратный луч
+  ctx.beginPath();
+  ctx.moveTo(vx, cy + 15);
+  ctx.lineTo(startX, cy + 15);
+  ctx.strokeStyle = 'rgba(255, 216, 138, 0.3)';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([4, 6]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  for (let i = 0; i < 4; i++) {
+    let progress = (((time * 0.02) + (i * 0.25)) % 1);
+    const px = vx + (startX - vx) * progress;
+  
+    let scatterY = 0;
+    if (!isTrinity && px > mirrorXPos) {
+      scatterY = (px - mirrorXPos) * 0.5;
+    }
+  
+    const py = cy + 15 * progress + scatterY;
+  
+    ctx.beginPath();
+    ctx.arc(px, py, 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 216, 138, 0.9)';
+    ctx.shadowColor = '#ffd88a';
+    ctx.shadowBlur = 10;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  // 7. Вихрь
+  const vortexRadius = isTrinity ? 100 : 120; // Размер спирали и облака хаоса
+  const pointCount = 60; // Количество точек в хаосе
+
+  if (isTrinity) {
+    // Красивая спираль
+    ctx.beginPath();
+    for (let a = 0; a < Math.PI * 6; a += 0.1) {
+      const r = (a / (Math.PI * 6)) * vortexRadius;
+      const angle = a + time * 0.05;
+      const x = vx + Math.cos(angle) * r;
+      const y = cy + Math.sin(angle) * r;
+      if (a === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = 'rgba(255, 216, 138, 0.6)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  } else {
+    // Хаос (облако красных точек)
+    for (let i = 0; i < pointCount; i++) {
+      const angle = time * 0.1 + i * 0.5;
+      const r = Math.random() * vortexRadius;
+      const x = vx + Math.cos(angle) * r;
+      const y = cy + Math.sin(angle) * r;
+      ctx.beginPath();
+      ctx.arc(x, y, 1.5, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 100, 100, 0.6)';
+      ctx.fill();
+    }
+  }
+
+  // Линии от наблюдателя к фигуркам
+  ctx.beginPath();
+  ctx.moveTo(startX, cy);
+  ctx.lineTo(cx + (Math.abs(figYOffsetMind) / 200) * 200, cy + figYOffsetMind);
+  ctx.moveTo(startX, cy);
+  ctx.lineTo(cx + (Math.abs(figYOffsetEmotion) / 200) * 200, cy + figYOffsetEmotion);
+  ctx.moveTo(startX, cy);
+  ctx.lineTo(cx + (Math.abs(figYOffsetBody) / 200) * 200, cy + figYOffsetBody);
+ 
+  ctx.strokeStyle = 'rgba(255, 216, 138, 0.5)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([5, 5]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  for (let i = 0; i < 3; i++) {
+    let targetY = 0;
+    if (i === 0) targetY = figYOffsetMind;
+    if (i === 1) targetY = figYOffsetEmotion;
+    if (i === 2) targetY = figYOffsetBody;
+
+    let progress = (time * 0.02 + i * 0.3) % 1;
+   
+    if (progress > 0.9) {
+      ctx.beginPath();
+      let ringRadius = (Math.abs(targetY) / 200) * 200;
+      ctx.arc(cx + ringRadius, cy + targetY, 15, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+      ctx.shadowColor = '#ffffff';
+      ctx.shadowBlur = 20;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+  }
+}
+
+/* ===== ЛОГИКА НОВЫХ КНОПОК ===== */
+const buttons = document.querySelectorAll('.control-btn');
+const dropdown = document.getElementById('dropdown');
+const dropdownTitle = document.getElementById('dropdownTitle');
+const dropdownList = document.getElementById('dropdownList');
+const dropdownClose = document.getElementById('dropdownClose');
+const overlay = document.getElementById('overlay');
+
+const textModal = document.getElementById('textModal');
+const textModalTitle = document.getElementById('textModalTitle');
+const textModalBody = document.getElementById('textModalBody');
+const textModalClose = document.getElementById('textModalClose');
+
+const stateNames = [
+  "Дно", "Обвинения", "Злость", "Страх", "Обида",
+  "Сомнение", "Уныние", "Грусть", "Ожидание", "Покой",
+  "Надежда", "Интерес", "Открытость", "Уверенность", "Вдохновение",
+  "Радость", "Любовь", "Гармония", "Благость"
+];
+
+const buttonNames = {
+  mind: "Ум (Логика)",
+  emotion: "Эмоции",
+  body: "Тело",
+  vector: "Вектор (Точка сборки)"
+};
+
+function openDropdown(target) {
+  dropdownTitle.textContent = buttonNames[target];
+  dropdownList.innerHTML = '';
+
+  for (let i = 9; i >= -9; i--) {
+    const item = document.createElement('div');
+    item.className = 'dropdown-item';
+    const idx = i + 9;
+    let preview = "Здесь будет описание состояния " + i;
+if (texts[target] && texts[target][i]) {
+  const temp = document.createElement('div');
+  temp.innerHTML = texts[target][i];
+  preview = temp.textContent.substring(0, 50) + '...';
+}
+item.innerHTML = `<span class="num">${i}</span> <span>${stateNames[idx]}. ${preview}</span>`;
+   
+    item.addEventListener('click', () => {
+      if (target !== 'vector') {
+        targetState[target] = i;
+        updateState();
+      }
+	  
+	 if (texts[target] && texts[target][i]) {
+  showTextModal(buttonNames[target] + ' ' + i, texts[target][i]);
+} 
+	  
+      closeDropdown();
+    });
+   
+    dropdownList.appendChild(item);
+  }
+
+  dropdown.classList.add('open');
+  overlay.classList.add('open');
+}
+
+function closeDropdown() {
+  dropdown.classList.remove('open');
+  overlay.classList.remove('open');
+}
+
+buttons.forEach(btn => {
+  const target = btn.getAttribute('data-target');
+  if (!target) return; // Если это кнопка "Как пользоваться" — пропускаем
+  btn.addEventListener('click', () => {
+    openDropdown(target);
+  });
+});
+
+document.getElementById('btn-help').addEventListener('click', () => {
+  showTextModal('Как пользоваться графиком', `
+<p><strong>Зачем этот сайт</strong></p>
+<p>Это карта вашего внутреннего состояния. Она показывает, как Ум, Эмоции и Тело складываются в итоговую точку (Вектор) и как этот итог отражается в мире (Зеркало) и возвращается обратно.</p>
+
+<p><strong>Как выбрать состояние</strong></p>
+<p>Нажмите кнопку «Ум», «Эмоции» или «Тело» внизу. Выберите цифру от +9 до -9. Фигурки (треугольник — Ум, круг — Эмоции, квадрат — Тело) встанут на нужные кольца.</p>
+
+<p><strong>Что такое Единство и Раздрай</strong></p>
+<p>Если все три фигурки на одной цифре — это Единство. Луч идёт ровно, в вихре закручивается спираль. Если фигурки на разных цифрах — это Раздрай. Луч становится пунктирным, в вихре — облако хаоса, а на фигурках появляется натянутая паутина (треугольник).</p>
+
+<p><strong>Кто такой Наблюдатель и цифра внутри него</strong></p>
+<p>Наблюдатель — это точка с цифрой внутри. Цифра — это Вектор (среднее от Ума, Эмоций и Тела). Цвет точки и цвет Зеркала совпадают с цветом кольца этой цифры.</p>
+
+<p><strong>Как прочитать итог (Вектор)</strong></p>
+<p>Запомните цифру внутри Наблюдателя (например, -4). Нажмите кнопку «Вектор» внизу, найдите строку с этой цифрой и прочитайте описание. Там же можно прочитать описания Ума, Эмоций и Тела для этой цифры.</p>
+
+<p><strong>Что означают линии и лучи</strong></p>
+<p><strong>Треугольник (паутина)</strong> — связь между Умом, Эмоциями и Телом. В Раздрае она натянута, в Единстве исчезает, и загорается твёрдая площадка.</p>
+<p><strong>Линии от Наблюдателя к фигуркам</strong> — импульсы, которые возвращают итог в Ум, Эмоции и Тело. Вспышки на краю колец — момент касания.</p>
+<p><strong>Луч от Наблюдателя к Вихрю</strong> — то, что вы посылаете в мир.</p>
+<p><strong>Вихрь</strong> — место, где энергия закручивается и превращается в форму (спираль в Единстве, хаос в Раздрае).</p>
+<p><strong>Зеркало</strong> — мир, который отражает ваше состояние и возвращает его обратно. Цвет зеркала = цвет Наблюдателя.</p>
+<p><strong>Обратный луч (золотой пунктир)</strong> — возвращение отражения от вихря к Наблюдателю.</p>
+
+<p><strong>Как это работает вместе</strong></p>
+<p>Вы выбираете состояния → они складываются в Вектор (Наблюдателя) → луч уходит в мир (Вихрь) → отражается от Зеркала → возвращается к Наблюдателю → вспышками расходится по Уму, Эмоциям и Телу. Так вы видите, как ваш внутренний настрой возвращается к вам в виде отражения.</p>
+`);
+});
+
+  document.getElementById('navHelp').addEventListener('click', (e) => {
+  e.preventDefault();
+  document.getElementById('btn-help').click();
+});
+
+     function showTextModal(title, html) {
+  textModalTitle.textContent = title;
+  textModalBody.innerHTML = html;
+  textModal.classList.add('open');
+  overlay.classList.add('open');
+}
+
+function closeTextModal() {
+  textModal.classList.remove('open');
+  overlay.classList.remove('open');
+}
+
+dropdownClose.addEventListener('click', closeDropdown);
+overlay.addEventListener('click', closeDropdown);
+
+      textModalClose.addEventListener('click', closeTextModal);
+overlay.addEventListener('click', () => {
+  closeDropdown();
+  closeTextModal();
+});
+
+     // СЮДА ВСТАВЛЯЙ ТЕКСТЫ (по аналогии с примером)
+
+     const texts = {
+  mind: {
+  9: "<p><strong>Ум +9 (Покой)</strong></p><p>Предел развития сознания. Ум достигает абсолютной, непоколебимой тишины. Все вопросы отпадают, так как приходит понимание, что ответы уже внутри. Это состояние полной остановки ментального беспокойства. Нет нужды что-то искать, доказывать или постигать. В этом абсолютном покое рождается кристальная ясность всезнания. Это не пустота, а высшая степень наполненности, где все процессы происходят сами собой, гармонично и без усилий. Сознание обретает состояние невесомости, полностью сливаясь с потоком жизни.</p>",
+  8: "<p><strong>Ум +8 (Целостность)</strong></p><p>Слияние всех ментальных процессов в единый поток. Логика, интуиция, память и воображение больше не противоречат друг другу — они действуют как единый организм. В сознании больше нет фрагментации. Разум становится цельным, кристально чистым инструментом познания. Это состояние, когда анализ и творчество перестают быть разными режимами и становятся одним процессом. В этом единстве рождается абсолютное доверие к своему внутреннему компасу.</p>",
+  7: "<p><strong>Ум +7 (Прозрение)</strong></p><p>Глубокое проникновение в суть вещей. Прозрение в этом состоянии подобно вспышке сверхновой — оно не просто даёт ответ, а полностью перестраивает восприятие реальности. Это моменты, когда сознание выходит за рамки привычных ограничений и видит новые, неочевидные пути. Мозг словно подключается к источнику бесконечной информации, выдавая гениальные озарения. Это состояние максимальной ментальной ясности, когда интеллект работает на пике своих возможностей.</p>",
+  6: "<p><strong>Ум +6 (Мудрость)</strong></p><p>Состояние глубокого, выстраданного знания. Это не сухие факты, а понимание законов жизни, их причин и следствий. Разум обретает спокойствие и уравновешенность, видя картину целиком. Появляется способность принимать сложные решения без мучительных сомнений, опираясь на внутреннюю истину. Мудрость — это когда ум перестаёт метаться между «правильно» и «неправильно» и видит гармонию во всём происходящем. Это состояние осознанного наблюдателя, управляющего своей реальностью.</p>",
+  5: "<p><strong>Ум +5 (Озарение)</strong></p><p>Переход в интуитивное измерение. Это момент, когда логика отступает, уступая место внезапному, яркому пониманию. Озарение приходит как вспышка, мгновенно освещая то, что долгое время оставалось загадкой. Ответ на сложный вопрос возникает из ниоткуда, минуя привычные этапы анализа. Это состояние прорыва за пределы обыденного восприятия. Сознание, очищенное от шума, настраивается на волну истинного знания. Здесь рождаются идеи, меняющие ход событий.</p>",
+  4: "<p><strong>Ум +4 (Логика)</strong></p><p>Способность к синтезу и разложению целого на части. Разум обретает лёгкость в построении логических конструкций, выявлении причинно-следственных связей и прогнозировании. Это состояние здорового критического мышления, свободного от разрушительного скепсиса. Сознание становится инструментом, который может разобрать любую ситуацию на составляющие, оценить риски и найти оптимальный выход. Интеллект работает чётко и слаженно, подобно отлаженному механизму.</p>",
+  3: "<p><strong>Ум +3 (Понимание)</strong></p><p>Следующий шаг за пределами простой концентрации. Это не просто удержание информации, а проникновение в её суть. Сознание обретает способность соединять разрозненные факты в единую картину. Приходит ощущение, что сложные вещи становятся простыми. Это момент, когда разум переходит от механического запоминания к органическому усвоению знания. Появляется глубинный интерес к устройству мира и процессов, а также способность объяснять сложное простыми словами.</p>",
+  2: "<p><strong>Ум +2 (Собранность)</strong></p><p>Углубление фокуса. Сознание обретает способность длительное время удерживать внимание на выбранном объекте или процессе. Информационный шум отступает на второй план, пропуская только то, что действительно важно в данный момент. Разум становится подобен острому лезвию, отсекающему всё лишнее. Появляется ясность в понимании текущих задач, способность выстраивать логические цепочки и удерживать в уме сложные концепции без усилий. Это точка эффективного взаимодействия с реальностью.</p>",
+  1: "<p><strong>Ум +1 (Пробуждение)</strong></p><p>Первые проблески упорядоченности. После рассеянности и тумана сознание обретает способность фокусироваться. Внимание становится устойчивым, подобно лучу, который перестал распыляться и собрался в точку. Разум начинает замечать детали, удерживать нить рассуждения и возвращаться к задаче, если отвлёкся. Это состояние пробуждения интеллекта, момент, когда энергия хаоса начинает структурироваться в чёткие формы. Появляется способность к осознанному наблюдению за происходящим внутри и снаружи.</p>",
+  0: "<p><strong>Ум 0 (Ясность)</strong></p><p>Наступление абсолютной тишины в сознании. Ум прекращает свою бесконечную борьбу, перестаёт цепляться за прошлое и конструировать тревоги о будущем. В этой точке исчезает внутренний диалог, и наступает кристальная, ничем не замутнённая Ясность. Это состояние подобно глади горного озера в полный штиль — ни малейшей ряби, ни единого колебания. Сознание становится настолько прозрачным, что сквозь него видна истинная суть вещей, свободная от слоёв старых обид, страхов и навязанных убеждений.</p><p>В Точке Ноль ум трансформируется из источника тревог в чистый инструмент восприятия. Происходит отделение сущности от мыслей. Возникает позиция Наблюдателя: мысли и образы продолжают появляться в поле сознания, но они больше не имеют над ним власти. Они просто проплывают мимо, не вызывая реакций и не создавая напряжения. Отсутствует деление на «правильное» и «неправильное», на «хорошее» и «плохое». Есть лишь беспристрастное созерцание реальности в её первозданном виде.</p><p>Это не пустота и не апатия, а состояние абсолютной полноты. Ум, освобождённый от необходимости постоянно защищаться или что-то доказывать, обретает способность слышать тончайшие сигналы интуиции. В этой тишине рождается истинная мудрость — не почерпнутая из внешних источников, а извлечённая из глубинных слоёв собственного существа.</p><p>В Точке Ноль ум, эмоции и тело впервые звучат в едином, гармоничном резонансе. Здесь нет суеты, нет спешки и нет стремления куда-то бежать. Есть лишь глубокое, всеобъемлющее согласие с текущим моментом. Это точка абсолютного внутреннего баланса, из которой начинается осознанное и гармоничное взаимодействие с миром.</p>",
+  "-1": "<p><strong>Ум -1 (Ожидание)</strong></p><p>Последняя точка на пути к равновесию. Прошлое уже потеряло свою власть, но новое ещё не обрело формы. Возникает вопрос идентичности: что есть «я» теперь, когда старые маски сняты? Это тихое, иногда пугающее состояние неизвестности. Отказ от навязанных мыслей обнажает суть, но новое лицо ещё не соткано из света. Это момент стояния на пороге.</p><p>Ум пока не может найти твёрдую опору. Мысли то собираются в ясную линию, то снова расплываются. Человек предчувствует перемены, но ещё не знает, какими они будут. Внутри — лёгкое напряжение ожидания, как перед рассветом, когда темнота уже не так плотна, но солнце ещё не взошло.</p><p>Не нужно паники. Нужна лишь искренняя благодарность за пройденный путь и доверие к тому, что впереди. Это состояние, когда ум уже готов к перемене, но ещё не начал её. Ещё чуть-чуть — и ты окажешься в Точке Ноль.</p>",
+  "-2": "<p><strong>Ум -2 (Неясность)</strong></p><p>Шаткое, зыбкое состояние сознания. Разум пребывает в полудрёме, мысли текут вяло, их очертания размыты. Отсутствует чёткое понимание направления движения. Это состояние неопределённости, когда прошлое уже утратило власть, но будущее ещё не обрело формы.</p><p>В этот туман легко возвращаются старые страхи. Мысли как будто плавают в молоке — их видно, но они не складываются в логическую цепочку. Человек может забыть, что хотел сказать, потерять нить разговора, почувствовать, что голова «не варит».</p><p>Но здесь уже нет холода депрессии. Присутствие благодарности за пройденный путь способно рассеять этот туман, открывая доступ свежему воздуху осознанности. Это переходный этап, когда энергия возвращается, но пока не обрела чёткой структуры.</p>",
+  "-3": "<p><strong>Ум -3 (Уныние)</strong></p><p>Глубокий упадок ментальных сил. Состояние, при котором мозг отключает высшие когнитивные функции для сохранения жизненной энергии. Интеллектуальная деятельность становится невозможной. Механическое выполнение привычных действий заменяет осознанный выбор.</p><p>Любая новая мысль требует колоссальных усилий. Человек чувствует, что его ум как будто выключили. Он может смотреть в одну точку, перечитывать одну и ту же строчку, не понимая смысла. Это не поражение, а точка, где заканчивается война ума с самим собой.</p><p>Наступает время восстановления. Позволение себе не думать без чувства вины — это акт глубокого принятия. Так почва готовится к тому, чтобы на ней снова проросли семена ясности.</p>",
+  "-4": "<p><strong>Ум -4 (Сомнение)</strong></p><p>Потеря фокуса внимания. Ментальные лучи рассеиваются, подобно свету в тумане. Сознание утрачивает способность удерживать концентрацию на одном объекте, переключаясь на хаотичные фрагменты. Это результат глубокого утомления или стресса.</p><p>Разум отказывается удерживать напряжение, сигнализируя о необходимости сброса. Мысли мечутся от одного к другому, ни на чём не задерживаясь. Человек начинает сомневаться в своих решениях, в своей памяти, в своей способности понять простые вещи.</p><p>Это переходный этап, когда энергия возвращается, но пока не обрела чёткой структуры. Забывчивость здесь — не дефект, а защитный механизм, дающий сознанию мягкую передышку и возможность для перезагрузки.</p>",
+  "-5": "<p><strong>Ум -5 (Страх)</strong></p><p>Тлеющий, всепроникающий скепсис. Разум цепляется за любую информацию, выискивая изъяны и несовершенства. Возникает тотальное недоверие к собственным знаниям, памяти и принятым решениям. Любое действие кажется бессмысленным, а новые идеи — иллюзорными.</p><p>В голове постоянно звучит вопрос: «А что если?..» Ум прокручивает худшие сценарии, ищет подвох, готовится к удару. Это состояние подрывает фундамент привычных убеждений.</p><p>Однако именно в этой точке происходит перелом. Сомнение выступает инструментом разрушения старых, неработающих шаблонов, освобождая пространство для построения новых смыслов. Осознание того, что текущая реальность создана самим сознанием, становится ключом к выходу.</p>",
+  "-6": "<p><strong>Ум -6 (Обида)</strong></p><p>Состояние глубокого внутреннего конфликта. Разум ищет источник проблем вовне, но первым объектом критики становится само сознание. Возникает изнурительный спор между полярными частями личности. Желание и запрет сталкиваются, создавая паралич воли.</p><p>Внутренние голоса противоречат друг другу, требуя действия и тут же блокируя его. «Я должен это сделать» и «Я не могу это сделать» звучат одновременно. Формируется иллюзия враждебности мира, защитой от которой становится бесконечный анализ ошибок прошлого и поиск виноватых.</p><p>Это тупиковый цикл, где вместо созидания нового происходит попытка переиграть уже случившееся. Ум застревает в прошлом, не в силах отпустить его.</p>",
+  "-7": "<p><strong>Ум -7 (Злость)</strong></p><p>Переход сознания в режим выживания. Ментальный процесс приобретает навязчивый, цикличный характер. Тревожные сценарии прокручиваются по кругу, создавая бесконечный лабиринт из вопросов и катастрофических прогнозов. Внутренний диалог превращается в изматывающий конфликт, где нет победителей.</p><p>Воображение выходит из-под контроля, порождая сотни вариантов неблагоприятного будущего, которые воспринимаются как неизбежная реальность. Разум теряет способность управлять образами, становясь их заложником.</p><p>Здесь важно осознать иллюзорность этих конструкций — мысли не есть реальность. Но пока человек в них, он не видит выхода.</p>",
+  "-8": "<p><strong>Ум -8 (Обвинения)</strong></p><p>Хаотичный, неконтролируемый поток обрывков мыслей, лишённых логических связей. Сознание переполнено информационным шумом. Попытки зафиксировать внимание на чём-то конкретном терпят крах — мысли ускользают, не обретая формы.</p><p>Это состояние ментальной перегрузки, при котором психика теряет способность фильтровать внешние и внутренние сигналы. Разум мечется в поисках опоры, но находит лишь беспорядочные образы и тревожные догадки.</p><p>Это защитная реакция на избыток раздражителей, точка предельного хаоса, которая всегда предшествует рождению новой структуры. Но пока человек в ней — ему кажется, что ум окончательно сломался.</p>",
+  "-9": "<p><strong>Ум -9 (Дно)</strong></p><p>Абсолютная блокировка мыслительного процесса. Сознание погружается в глубокий вакуум, где исчезают любые ментальные импульсы. Внутренний диалог прекращается, образуется глухая, непроницаемая стена. Это не состояние покоя, а полное оцепенение интеллекта.</p><p>Восприятие новой информации блокируется, слова внешнего мира не достигают сознания, а рассеиваются в пустоте. Возникает иллюзия полной неспособности к анализу или принятию решений. Ум отключается на глубоком уровне, чтобы предотвратить окончательное истощение.</p><p>Свет осознанности сюда не проникает, но именно эта точка является абсолютным дном, от которого начинается восхождение.</p>"
+},
+  
+   emotion: {
+  9: "<p><strong>Эмоции +9 (Благость)</strong></p><p>Предел эмоциональных переживаний. Вы добираетесь до самой вершины. Ничего не нужно достигать, вы уже там, где должны быть. Полнота. Абсолютная заполненность. Ум, эмоции и состояние слились в одно. В этом состоянии нет никакого сопротивления. Это чистая вибрация блаженства и единения. Вы растворяетесь в этом моменте и чувствуете, что вы и есть вселенная. Это состояние абсолютной свободы, где нет ни страхов, ни желаний, есть только бесконечное чувство полёта.</p>",
+  8: "<p><strong>Эмоции +8 (Гармония)</strong></p><p>Абсолютное, всеобъемлющее принятие. Вы чувствуете единение со всем сущим. Любовь переполняет вас, и она направлена не на конкретный объект, а на саму жизнь во всех её проявлениях. Вы любите небо, людей, природу, каждое мгновение. В этой вибрации нет разделения на «своих» и «чужих», нет осуждения. Это состояние тотального прощения и принятия мира таким, каким он есть. Это наивысшая форма эмоциональной гармонии.</p>",
+  7: "<p><strong>Эмоции +7 (Любовь)</strong></p><p>Состояние невероятного эмоционального подъёма. Муза приходит в вашу жизнь. Мир словно раскрашивается в яркие цвета, и вы чувствуете непреодолимое желание творить, создавать, выражать себя. Это эмоциональный фонтан, который бьёт из самых глубин вашей души. Появляется страсть и азарт. Вы чувствуете себя проводником высших идей и энергий. В этом состоянии рождаются гениальные проекты, создаются великие произведения искусства и совершаются научные открытия.</p>",
+  6: "<p><strong>Эмоции +6 (Радость)</strong></p><p>Глубокое, непоколебимое спокойствие. Вы знаете, что находитесь на своём месте и делаете то, что должны. Ощущается внутренний стержень, который больше не зависит от внешних обстоятельств. Это не гордыня, а здоровая, зрелая самооценка. Вы чувствуете свою силу и способность справиться с любыми вызовами судьбы. Внутренний компас работает безотказно, и вы доверяете ему на 100%. Это вибрация зрелости и твёрдой опоры под ногами.</p>",
+  5: "<p><strong>Эмоции +5 (Вдохновение)</strong></p><p>Состояние гармонии и синхронности с жизнью. Всё начинает складываться само собой, без лишних усилий и напряжений. Вы словно плывёте по течению огромной реки, и это течение несёт вас в нужном направлении. Появляется чувство, что вы и есть сама жизнь, а жизнь — это вы. В этом состоянии нет места сомнениям или страху. Есть только наслаждение процессом и глубокое чувство удовлетворения от каждого момента. Благодарность становится вашим естественным дыханием.</p>",
+  4: "<p><strong>Эмоции +4 (Уверенность)</strong></p><p>Потребность отдавать становится естественной. Вы чувствуете переполняющую вас энергию и понимаете, что не можете удерживать её только в себе. Появляется желание делиться своей радостью, знаниями, светом с окружающими. Это не жертвенность и не долг, а естественное желание поделиться переполняющим вас потоком. Вы начинаете видеть в людях не соперников, а спутников, с которыми можно разделить этот прекрасный путь. Это состояние истинной щедрости души.</p>",
+  3: "<p><strong>Эмоции +3 (Открытость)</strong></p><p>Сердце раскрывается навстречу миру. Исчезает потребность защищаться, прятаться, ставить барьеры. Появляется глубокое доверие к жизни и к людям. Вы начинаете чувствовать себя частью чего-то большего, глобального. В этом состоянии легко прощать обиды и отпускать прошлое. Возникает искренний интерес к чужому опыту, желание слушать и слышать. Это вибрация, которая притягивает к вам людей, потому что она излучает тепло, принятие и искреннее участие.</p>",
+  2: "<p><strong>Эмоции +2 (Интерес)</strong></p><p>Энергия возвращается в чувства. Это состояние приятного возбуждения и готовности к действию. Появляется вкус к жизни, желание двигаться, общаться, узнавать новое. Эмоциональный маятник качнулся в сторону света. Вы начинаете замечать красоту вокруг себя, чувствовать ритм жизни и с радостью подстраиваться под него. Это момент, когда внутренний моторчик снова заводится, и вы готовы отправиться в путь навстречу новым впечатлениям, чувствуя в себе силы и предвкушая что-то хорошее.</p>",
+  1: "<p><strong>Эмоции +1 (Надежда)</strong></p><p>Первые лучи солнца после долгой ночи. Эмоциональный фон очищается от тяжёлых, давящих вибраций. Появляется тонкое, едва уловимое чувство облегчения. Это ещё не бурная радость, а скорее тихая, спокойная уверенность в том, что самое тёмное позади. Внутри возникает лёгкость, дыхание становится свободнее. Мир перестаёт казаться враждебным, он начинает проявлять свои мягкие, дружелюбные стороны. Это состояние хрупкого, но очень важного равновесия, когда душа делает свой первый осознанный вдох.</p>",
+  0: "<p><strong>Эмоции 0 (Покой)</strong></p><p>Наступление абсолютного эмоционального штиля. Это та самая Точка Ноль, где заканчивается любая внутренняя борьба и наступает глубочайшее, всеобъемлющее Согласие. Эмоциональный маятник, который до этого раскачивался от паники к апатии, от гнева к страху, наконец-то останавливается. Внутри возникает удивительная, ничем не нарушаемая тишина. Это не пустота и не безразличие. Это состояние, когда чувства перестают быть хаотичными, они обретают кристальную чистоту и ясность.</p><p>В этой точке происходит встреча ума, эмоций и тела. Они больше не спорят, не тянут одеяло на себя. Эмоции перестают быть разрушительными реакциями на внешний мир. Они превращаются в тонкий, чуткий инструмент восприятия реальности. Приходит ощущение глубокого, фундаментального покоя. Человек перестаёт нуждаться во внешних доказательствах своей ценности, в чужом одобрении или признании. Потому что внутри, в самой сердцевине его существа, уже есть абсолютная полнота.</p><p>Это состояние абсолютной безопасности и доверия к жизни. Здесь нет места тревоге о будущем или сожалению о прошлом. Есть только чистое, незамутнённое переживание настоящего момента. Вы больше не боретесь с миром и не пытаетесь его изменить. Вы находитесь в глубоком согласии с самим собой и со всем сущим. Это точка, из которой рождается истинная любовь, ибо невозможно любить других, не обретя сначала согласия внутри себя.</p><p>В Точке Ноль эмоции становятся прозрачными. Вы можете чувствовать радость, грусть или вдохновение, но эти чувства больше не захватывают вас целиком. Они приходят и уходят, как облака по ясному небу, оставляя вас в неизменном покое. Это состояние внутренней свободы и невероятной лёгкости. Вы больше не заложник своих эмоций. Вы — их осознанный наблюдатель и творец. Это состояние абсолютного, ничем не омрачённого Согласия с Жизнью.</p>",
+  "-1": "<p><strong>Эмоции -1 (Ожидание)</strong></p><p>Пограничное состояние, стоя на пороге перемен. Вы уже не в глубокой яме, но и не на твёрдой земле. Эмоциональный маятник ещё может качаться, но амплитуда его уменьшается. Прошлое уже не властно, но новые эмоциональные реакции пока непривычны и могут пугать. Это состояние, когда нужно проявить максимум терпения и благодарности к себе за каждый шаг. Стабильность придёт, и этот лёгкий ветер перемен сменится долгожданным штилем.</p>",
+  "-2": "<p><strong>Эмоции -2 (Грусть)</strong></p><p>Шаткость и неопределённость чувств. Это состояние, когда вы уже вышли из глубокого минуса, но ещё не обрели твёрдую почву под ногами. Эмоциональные реакции становятся приглушёнными, размытыми. Вы можете наблюдать за своими чувствами со стороны, но не находить в них себя. Это переходный период, когда старая эмоциональная броня начинает плавиться, а новая, более осознанная чувствительность только формируется. Здесь легко вернуться назад, но благодарность поможет рассеять этот туман.</p>",
+  "-3": "<p><strong>Эмоции -3 (Уныние)</strong></p><p>Глубокая эмоциональная усталость и апатия. Это момент, когда больше нет сил на проявление чувств, на переживания, на волевые усилия. Даже самые простые эмоции требуют огромного напряжения. Человек как будто эмоционально «выгорел», выгорел дотла. В этом состоянии нет места для гнева, нет места для радости. Есть только бесконечный, тяжёлый вздох. Но это не поражение. Это точка, где заканчивается борьба и начинается глубокое восстановление. Здесь можно просто позволить себе быть слабым.</p>",
+  "-4": "<p><strong>Эмоции -4 (Сомнение)</strong></p><p>Эмоциональная нестабильность и потерянность. Чувства рассеиваются, как и мысли. Вы можете смеяться, а через минуту плакать без причины. В этом состоянии нет чёткого эмоционального центра. Это похоже на блуждание в тумане без компаса. Эмоции перестают быть последовательными, они скачут с одного полюса на другой. Это результат истощения эмоциональных ресурсов. Дайте себе время, чтобы собрать эти разрозненные чувства воедино и вернуть себе чёткий эмоциональный ориентир.</p>",
+  "-5": "<p><strong>Эмоции -5 (Обида)</strong></p><p>Чувство собственной неполноценности и беспомощности. Человек сомневается в своих силах, в своей ценности, в своей способности влиять на жизнь. Это эмоциональный фон, который окрашивает любые действия в серые тона. Неуверенность шепчет: «Ты не справишься», «Тебе не хватит знаний». Это парализует инициативу. Здесь важно понять, что это лишь иллюзия, созданная прошлым опытом. Нужно найти в себе тот самый лучик благодарности за то, что вы уже смогли пройти этот путь.</p>",
+  "-6": "<p><strong>Эмоции -6 (Страх)</strong></p><p>Эмоциональная реакция на несоответствие реальности ожиданиям. Это когда всё вокруг не устраивает, кажется неправильным. Раздражение ищет виноватых: коллеги, близкие, политики, правительство. Оно генерирует огромное количество энергии, но эта энергия разрушительна, она направлена наружу. На самом деле, это подавленный гнев на самого себя за то, что позволил себе оказаться в этой ситуации. Здесь важно признать свою роль: всё, что происходит — создано вами.</p>",
+  "-7": "<p><strong>Эмоции -7 (Злость)</strong></p><p>Парализующий ужас перед будущим или прошлым. Страх сковывает тело и ум, отнимая волю к действию. Это может быть страх потери, страх осуждения или страх самого страха. В этой точке человек чувствует себя загнанным в угол, даже если физически находится в безопасном месте. Страх заставляет прятаться, избегать, откладывать. Но это лишь эмоция, волна, которая накатывает и отступает. Проживание страха через осознанность и благодарность за то, что он защищает, — единственный путь к освобождению.</p>",
+  "-8": "<p><strong>Эмоции -8 (Обвинения)</strong></p><p>Состояние беспричинной, всепоглощающей тревоги. Это внутренний мандраж, который не даёт покоя ни днём, ни ночью. Сердце бьётся быстрее, в груди ноет, сон не приносит отдыха. Кажется, что вот-вот случится что-то непоправимое. Это защитная реакция психики на перегрузку. Эмоции начинают вибрировать на высокой, болезненной частоте. Тревога — это сигнал о том, что внутренние ресурсы истощены, а границы нарушены. Это первый шаг выхода из тьмы, когда энергия уже появилась, но пока направлена не туда.</p>",
+  "-9": "<p><strong>Эмоции -9 (Дно)</strong></p><p>Состояние абсолютного эмоционального коллапса. Это глубокая, давящая темнота, в которой исчезают все краски мира. Чувства атрофируются, уступая место тяжёлой, вакуумной пустоте. Человек перестаёт испытывать радость, интерес, удивление, но вместе с ними уходят и боль, и страх — остаётся лишь глухое безразличие. Это не просто плохое настроение, это точка, где психика отключает чувства, чтобы выжить. Здесь кажется, что выхода нет. Но помните: это не конец пути. Это самое дно, от которого можно оттолкнуться.</p>"
+},  
+  
+  body: {
+  9: "<p><strong>Тело +9 (Абсолютный ресурс)</strong></p><p>Предельное состояние физической наполненности. Тело становится источником неиссякаемой энергии и жизненной силы. Вы чувствуете, как каждая клеточка вашего организма вибрирует на высокой частоте. Это состояние абсолютной физической формы, когда вы можете реализовать любой свой потенциал. Ваше тело — это мощный инструмент, способный на всё. Это полёт души в теле.</p>",
+  8: "<p><strong>Тело +8 (Здоровье)</strong></p><p>Абсолютное физическое благополучие. Все органы и системы работают слаженно и гармонично. Нет никаких болей, дискомфорта или болезней. Вы чувствуете себя молодым, полным сил и энергии. Это состояние идеального здоровья, когда тело является надёжным проводником вашей души. Вы живёте в полном контакте со своим физическим телом.</p>",
+  7: "<p><strong>Тело +7 (Выносливость)</strong></p><p>Способность выдерживать длительные физические нагрузки без усталости. Это состояние, когда вы можете долго идти, бежать, работать, не чувствуя усталости. Ваш организм способен быстро восстанавливаться после нагрузок. Это состояние физической зрелости и здоровья. Вы чувствуете себя в гармонии с ритмами своего тела.</p>",
+  6: "<p><strong>Тело +6 (Сила)</strong></p><p>Тело обретает физическую силу и мощь. Вы чувствуете, что способны на многое. Мышцы наливаются силой, появляется выносливость и способность переносить большие нагрузки. Это состояние физической уверенности и стабильности. Вы чувствуете себя крепким и сильным, готовым к любым испытаниям. Это ощущение надёжности и твёрдой опоры под ногами.</p>",
+  5: "<p><strong>Тело +5 (Поток энергии)</strong></p><p>Тело переполнено энергией. Вы чувствуете, как она циркулирует по вашему организму, поднимаясь от кончиков пальцев ног до макушки. Это ощущение мурашек, вибрации, тепла внутри. Появляется желание двигаться, творить, создавать. Это состояние физического драйва и подъёма. Тело работает как единый, слаженный механизм, а вы — его капитан.</p>",
+  4: "<p><strong>Тело +4 (Ровное дыхание)</strong></p><p>Глубокое, спокойное и ритмичное дыхание. Это не просто физиологический процесс, это акт единения с жизнью. Каждый вдох приносит свежесть и энергию, каждый выдох уносит напряжение и усталость. Дыхание становится автоматическим, но при этом осознанным. Вы чувствуете, как кислород насыщает каждую клетку, а ваше тело наполняется жизненной силой. Это состояние физического равновесия.</p>",
+  3: "<p><strong>Тело +3 (Гибкость)</strong></p><p>Тело становится пластичным и податливым. Суставы обретают подвижность, связки — эластичность. Вы можете легко наклоняться, потягиваться, принимать сложные позы без боли и напряжения. Это состояние физической свободы, когда тело слушается вас беспрекословно. Появляется ощущение внутренней пластичности и умения адаптироваться к любым физическим нагрузкам.</p>",
+  2: "<p><strong>Тело +2 (Тонус)</strong></p><p>Приятное напряжение и бодрость. Мышцы обретают силу и упругость. Вы чувствуете в теле энергию, готовую к действию. Хочется двигаться, заниматься спортом, танцевать, гулять. Тело переполнено силой и желанием быть активным. Это состояние здоровой физической формы, когда вы находитесь в контакте со своим физическим «я» и получаете удовольствие от его возможностей.</p>",
+  1: "<p><strong>Тело +1 (Легкость)</strong></p><p>Появление лёгкости в теле. Движения становятся более свободными, дыхание — более глубоким. Вы начинаете замечать, как приятно просто двигаться, тянуться, ходить. Тело словно сбрасывает с себя оковы тяжести, в нём появляется энергия и желание действовать. Это состояние, когда тело просыпается и с радостью откликается на ваши команды. Появляется ощущение свежести и обновления.</p>",
+  0: "<p><strong>Тело 0 (Расслабление)</strong></p><p>Наступление абсолютного физического покоя. Это та самая Точка Ноль, где тело наконец-то перестаёт защищаться и отпускает все накопленные за годы зажимы. Мышцы становятся мягкими и податливыми, как шёлк. Дыхание выравнивается, становится глубоким и свободным. Вы чувствуете, как каждая клеточка вашего организма наполняется целительной энергией покоя. Исчезает необходимость контролировать своё тело, оно становится лёгким и невесомым.</p><p>В этом состоянии тело перестаёт быть просто физической оболочкой, оно становится проводником вашей связи с миром. Вы начинаете ощущать пульсацию жизни в каждой клеточке. Это глубокое, фундаментальное расслабление, которое невозможно достичь усилием воли. Оно приходит само, когда вы возвращаетесь в центр своего существа.</p><p>Тело обретает способность к самовосстановлению. Начинаются процессы регенерации, очищения и омоложения. Вы чувствуете приятное тепло, разливающееся по всему организму. Ваше тело — это храм вашей души, и в этой точке оно возвращается к своему изначальному, гармоничному состоянию. Вы больше не воюете со своим телом, вы живёте с ним в глубоком согласии и любви.</p>",
+  "-1": "<p><strong>Тело -1 (Дискомфорт)</strong></p><p>Смутное, неприятное ощущение. Тело как будто «не на своём месте». Возникает лёгкое покалывание, онемение или мелкие неприятные ощущения в разных частях тела. Это пограничное состояние, когда старая физическая память о стрессе уже уходит, а новая, расслабленная пока ещё не привычна. Это лёгкий ветер перемен, который проходит по вашему телу, готовя его к новому состоянию.</p>",
+  "-2": "<p><strong>Тело -2 (Тяжесть)</strong></p><p>Ощущение тяжести во всём теле. Кажется, что на плечи давит невидимый груз. Это состояние, когда вы вышли из глубокого минуса, но ещё не обрели лёгкость. Тело становится медлительным, движения замедляются. Это физическое отражение эмоциональной нестабильности и тумана в мыслях. Вы ещё не готовы к активным действиям, вам нужен покой и отдых.</p>",
+  "-3": "<p><strong>Тело -3 (Упадок сил)</strong></p><p>Состояние, близкое к обмороку или коллапсу. Тело отказывается подчиняться, ноги подкашиваются, кружится голова. Это момент, когда физическая оболочка требует немедленной остановки. Вы можете чувствовать холод в конечностях и прерывистое дыхание. Это точка, где тело говорит: «Стоп, я больше не могу». Это не поражение, а точка, где заканчивается война с самим собой и начинается восстановление. Здесь можно просто лечь и позволить телу быть.</p>",
+  "-4": "<p><strong>Тело -4 (Вялость)</strong></p><p>Упадок физических сил. Нет энергии ни на что. Каждое движение, даже самое простое (встать со стула, взять чашку), требует неимоверных усилий. Тело тяжёлое, как налитое свинцом. Это состояние, когда энергетические запасы истощены настолько, что организм переходит в режим экономии. Он отключает все второстепенные функции, оставляя лишь базовые. Это не лень, а глубокая физическая усталость.</p>",
+  "-5": "<p><strong>Тело -5 (Скованность)</strong></p><p>Ощущение скованности и ограничения. Движения становятся угловатыми, неловкими, как у робота. Тело потеряло свою природную гибкость и пластичность. Вы можете чувствовать, что ваши суставы «заржавели», а связки потеряли эластичность. Это состояние, когда тело теряет свободу и подчиняется напряжению. Оно становится заложником внутреннего состояния. Есть желание сжаться, стать меньше, чтобы вас не задели.</p>",
+  "-6": "<p><strong>Тело -6 (Зажим)</strong></p><p>Локальные блоки в теле. Это может быть ком в горле, тяжесть в груди, спазм в животе или сведённые челюсти. Энергия жизни встречает на своём пути препятствие и не может течь свободно. Зажим — это следствие непрожитых эмоций, которые застряли в физическом теле. Человек может даже не осознавать, насколько сильно он сжат внутри. Тело становится неповоротливым и ограниченным в движениях.</p>",
+  "-7": "<p><strong>Тело -7 (Напряжение)</strong></p><p>Панцирь, сковавший тело. Мышцы спины, шеи и плеч спазмированы и жёстки, как камень. Это поза эмбриона или защитная стойка, когда человек пытается закрыться от внешнего мира. Появляются боли, зажимы, ощущение, что на плечах лежит непосильный груз. Тело не может расслабиться, оно постоянно бодрствует, охраняя ваши границы. Это физическое проявление страха и отсутствия безопасности.</p>",
+  "-8": "<p><strong>Тело -8 (Дрожь)</strong></p><p>Мелкая, неконтролируемая вибрация. Тело находится в состоянии предельного напряжения, словно натянутая до предела струна. Это может проявляться как нервный тик, тремор рук, озноб без температуры. Организм мобилизует все силы, готовясь к отражению атаки или бегству. Сердце бьётся учащённо, дыхание сбивается. Это состояние переполняющей тело тревоги, когда физическая оболочка буквально «трясётся» от переизбытка стресса, не находящего выхода.</p>",
+  "-9": "<p><strong>Тело -9 (Оцепенение)</strong></p><p>Полная потеря чувствительности. Тело словно превращается в камень или покрывается толстой коркой льда. Это состояние глубокого шока или крайней степени истощения. Мышцы деревенеют, движения становятся механическими и требуют колоссальных усилий. Внутри — абсолютный вакуум. Вы можете не чувствовать холода или боли. Это защитная реакция организма, когда он полностью отключает сенсорные каналы, чтобы сохранить последние ресурсы. Тело замирает, уходя в анабиоз.</p>"
+},
+
+ vector: {
+  9: "<p><strong>Вектор +9 (Благость)</strong></p><p>Ты на пике вибраций. Это состояние благости и безусловной любви. Ты вышел за пределы личности и ощущаешь единство со всем сущим. Ты дома.</p>",
+  8: "<p><strong>Вектор +8 (Гармония)</strong></p><p>Ты словно слился воедино с потоком жизни. Ты понимаешь знаки Вселенной. Ты — чистый проводник.</p>",
+  7: "<p><strong>Вектор +7 (Любовь)</strong></p><p>Ты чувствуешь вдохновение и полёт. Ты находишься в состоянии абсолютного доверия к миру. Ты не просто действуешь, ты творишь.</p>",
+  6: "<p><strong>Вектор +6 (Радость)</strong></p><p>Твой ум как лазер, эмоции чисты, тело полно сил. Ты достиг высокой степени осознанности. Ты видишь мир без иллюзий и страха. Делись этим светом с другими.</p>",
+  5: "<p><strong>Вектор +5 (Вдохновение)</strong></p><p>Ты в состоянии гармонии. Ты не просто плывёшь по течению, ты управляешь им. Твой внутренний компас всегда показывает верное направление.</p>",
+  4: "<p><strong>Вектор +4 (Уверенность)</strong></p><p>Ты чувствуешь опору внутри себя. Внешние обстоятельства больше не выбивают тебя из колеи. Ты знаешь свои цели и с уверенностью идёшь к ним.</p>",
+  3: "<p><strong>Вектор +3 (Открытость)</strong></p><p>Ты набрал хороший ритм. Ты знаешь, чего хочешь. Ты действуешь из состояния спокойствия и уверенности. Ты сам создаёшь свою реальность.</p>",
+  2: "<p><strong>Вектор +2 (Интерес)</strong></p><p>Ты начинаешь видеть суть вещей. Эмоции стабильны, в теле появляется тонус. Ты — Творец своих мыслей. Продолжай фокусироваться на том, что приносит радость.</p>",
+  1: "<p><strong>Вектор +1 (Надежда)</strong></p><p>Ты чувствуешь прилив энергии и лёгкость. Ты вырвался из минуса. Обрати внимание на этот вкус жизни. Поощряй себя за каждый шаг в этом состоянии.</p>",
+  0: "<p><strong>Вектор 0 (Покой)</strong></p><p>Ты в Точке Ноль. Здесь нет прошлого и будущего. Ум чист, сердце спокойно, тело расслаблено. Ты — наблюдатель. Из этой тишины рождается истинная сила. Побудь здесь, напитайся этим состоянием.</p>",
+  "-1": "<p><strong>Вектор -1 (Ожидание)</strong></p><p>Ты почти у цели. Есть лёгкая тревога, но она уже не управляет тобой. Ты чувствуешь, что можешь контролировать свою жизнь. Ещё чуть-чуть, и ты окажешься в Точке Ноль.</p>",
+  "-2": "<p><strong>Вектор -2 (Грусть)</strong></p><p>Что-то тянет назад, но уже есть проблески ясности. Ты начал замечать свои реакции. Это хороший знак — ты выходишь из автоматизмов. Продолжай наблюдать за собой.</p>",
+  "-3": "<p><strong>Вектор -3 (Уныние)</strong></p><p>Ты уже не в глубокой яме, но ещё не в гармонии. Ты ищешь выход, но боишься сделать неверный шаг. Разреши себе ошибаться. Ты на верном пути, просто пока стоишь на перепутье.</p>",
+  "-4": "<p><strong>Вектор -4 (Сомнение)</strong></p><p>Ты чувствуешь, что почва уходит из-под ног. Ты ещё сопротивляешься, но негативные эмоции начинают брать верх. Перестань цепляться за старые сценарии. Отпусти контроль хотя бы на время.</p>",
+  "-5": "<p><strong>Вектор -5 (Обида)</strong></p><p>Ты находишься в состоянии «качелей». Тебя бросает из стороны в сторону. Важно не принимать сейчас глобальных решений. Найди тихое место и выровняй дыхание, чтобы снизить напряжение.</p>",
+  "-6": "<p><strong>Вектор -6 (Страх)</strong></p><p>Все векторы в минусе. Ты чувствуешь внутренний раздрай: ум говорит одно, сердце другое, а тело сжимается от напряжения. Ты честно увидел правду. Это точка честности. Признав это, ты уже сделал первый шаг к выходу.</p>",
+  "-7": "<p><strong>Вектор -7 (Злость)</strong></p><p>Ты застрял в прошлом опыте. Ум перегружен, эмоции глухи, тело скованно. Ты пытаешься бороться, но тратишь последние силы. Пора перестать бороться и просто признать: «Сейчас мне плохо».</p>",
+  "-8": "<p><strong>Вектор -8 (Обвинения)</strong></p><p>Ты на пределе. Кажется, что мир рушится, и нет сил сопротивляться. Это сигнал от твоей системы: остановись. Сейчас важно проявить к себе максимум заботы и убрать любые требования.</p>",
+  "-9": "<p><strong>Вектор -9 (Дно)</strong></p><p>Ты в самой глубокой точке. Ум в хаосе, сердце закрыто, тело обесточено. Это не приговор, а дно, от которого можно оттолкнуться. Сейчас твоя главная задача — просто дышать и позволить этому состоянию быть. Не требуй от себя подвигов.</p>"
+}  
+
+    // ...
+  
+};
+
+updateState();
+animate();
+</script>
+
+         <!-- БЛОК: ФУТЕР -->
+<<footer id="contacts" style="text-align: center; margin-top: 40px; padding-bottom: 20px;">
+
+  <!-- 1. Ссылки (Кнопки) -->
+  <div class="foot-links" style="display: flex; justify-content: center; gap: 15px; margin-bottom: 20px;">
+    <a href="https://vk.me/join/Oip34LhHX5zLmOWMgprv0jG3FID9M6lo-" target="_blank" style="display: inline-block; background: rgba(120, 180, 255, 0.15); border: 1px solid var(--accent); color: var(--accent); padding: 8px 24px; border-radius: 6px; text-decoration: none; font-weight: bold; transition: 0.3s;">ВКонтакте</a>
+    <a href="https://max.ru/join/eaXpAiYPQTnhr2DqOx3dr7xJqyOcE2PDRWCcoMjq0" target="_blank" style="display: inline-block; background: rgba(120, 180, 255, 0.15); border: 1px solid var(--accent); color: var(--accent); padding: 8px 24px; border-radius: 6px; text-decoration: none; font-weight: bold; transition: 0.3s;">MAX</a>
+  </div>
+
+  <!-- 2. Название сайта -->
+  <div style="font-size: 14px; color: #b4e6ff; margin-bottom: 10px;">
+    Зеркало Наблюдателя © 2026
+  </div>
+
+  <!-- 3. Авторство -->
+  <div style="font-size: 14px; color: #eaf6ff; font-weight: bold; margin-bottom: 15px;">
+    Школа Точка Ноль · Светлана Джута
+  </div>
+
+  <div style="font-size: 12px; opacity: 0.6;">
+    <p>Все права защищены</p>
+    <p>Материалы предназначены для личного использования.</p>
+    <p><a href="#" onclick="document.getElementById('privacyModal').style.display='flex'; return false;" style="color: #b4e6ff; text-decoration: underline;">Соглашение об обработке персональных данных</a></p>
+  </div>
+
+</footer>
+
+           <!-- Всплывающее окно соглашения -->
+<div id="privacyModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 2000; justify-content: center; align-items: center; padding: 20px;">
+  <div style="background: #120b24; border: 1px solid #7ab8ff; border-radius: 10px; max-width: 600px; width: 100%; max-height: 80vh; overflow-y: auto; padding: 30px; position: relative; box-shadow: 0 0 30px rgba(122, 184, 255, 0.3);">
+  
+    <span onclick="document.getElementById('privacyModal').style.display='none'" style="position: absolute; top: 15px; right: 20px; cursor: pointer; color: #b4e6ff; font-size: 24px; font-weight: bold;">&times;</span>
+  
+    <h2 style="color: #fff; margin-bottom: 20px; font-size: 20px;">Соглашение об обработке персональных данных</h2>
+  
+    <div style="color: #a0b8d0; font-size: 14px; line-height: 1.6; text-align: left;">
+      <p>Настоящее Соглашение определяет порядок обработки и защиты персональных данных пользователей сайта «Зеркало Наблюдателя» (далее — Сайт).</p>
+      <p><strong>1. Какие данные мы собираем:</strong> При использовании Сайта мы можем обрабатывать технические данные (файлы cookie, IP-адрес, тип браузера). Ввод любых личных данных происходит исключительно на добровольной основе.</p>
+      <p><strong>2. Цели обработки:</strong> Данные используются только для обеспечения работы Сайта, улучшения его функционала и связи с пользователем (при обращении через мессенджеры).</p>
+      <p><strong>3. Передача данных третьим лицам:</strong> Мы не передаем ваши персональные данные третьим лицам, за исключением случаев, предусмотренных законодательством.</p>
+      <p><strong>4. Защита данных:</strong> Мы принимаем необходимые организационные и технические меры для защиты персональной информации от неправомерного доступа.</p>
+      <p><strong>5. Контакты:</strong> По всем вопросам, связанным с обработкой данных, вы можете связаться с нами через мессенджеры, указанные в подвале Сайта.</p>
+      <p style="margin-top: 20px; font-size: 12px; opacity: 0.7;">Используя данный Сайт, вы подтверждаете свое согласие с условиями настоящего Соглашения.</p>
+    </div>
+  
+    <button onclick="document.getElementById('privacyModal').style.display='none'" style="margin-top: 20px; background: rgba(120, 180, 255, 0.2); border: 1px solid #b4e6ff; color: #b4e6ff; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: bold;">Закрыть</button>
+  </div>
+</div>
+
+</body>
+</html>
