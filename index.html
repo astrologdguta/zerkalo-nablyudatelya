@@ -55,7 +55,7 @@
   height: 85vh;
   position: relative;
   width: 100%;
-  display: flex;
+  display: block;
   justify-content: center;
   align-items: center;
   overflow-x: auto;
@@ -351,8 +351,18 @@ const statusLabel = document.getElementById('stateLabel');
 let W, H;
 
 function resize() {
-  W = canvas.width = canvas.offsetWidth;
-  H = canvas.height = canvas.offsetHeight;
+  const screenW = canvas.offsetWidth;
+  if (screenW < 600) {
+    canvas.width = 1200;
+    canvas.height = screenW * 1.5;
+    W = 1200;
+    H = screenW * 1.5;
+  } else {
+    canvas.width = canvas.offsetWidth;
+    canvas.height = canvas.offsetHeight;
+    W = canvas.width;
+    H = canvas.height;
+  }
 }
 
 window.addEventListener('resize', resize);
