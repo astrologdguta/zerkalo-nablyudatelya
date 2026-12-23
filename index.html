@@ -348,15 +348,28 @@ const ctx = canvas.getContext('2d');
 const statusLabel = document.getElementById('stateLabel');
 
 let W, H;
+
 function resize() {
-  W = canvas.width = canvas.offsetWidth;
-  H = canvas.height = canvas.offsetHeight;
-  // Мобильная адаптация: если экран узкий — масштабируем
-   if (W < 600) {
-     canvas.width = 1200; // виртуальная ширина для отрисовки
-     W = 1200;
-   }
+  const screenW = canvas.offsetWidth;
+  const screenH = canvas.offsetHeight;
+
+  if (screenW < 600) {
+    // Мобильная версия: рисуем в виртуальном пространстве 900x1600 и сжимаем
+    canvas.width = 900;
+    canvas.height = 1600;
+    W = 900;
+    H = 1600;
+    ctx.setTransform(0.5, 0, 0, 0.5, 0, 0); // сжимаем в 2 раза
+  } else {
+    // Компьютерная версия: как было
+    canvas.width = screenW;
+    canvas.height = screenH;
+    W = screenW;
+    H = screenH;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
 }
+
 window.addEventListener('resize', resize);
 resize();
 
